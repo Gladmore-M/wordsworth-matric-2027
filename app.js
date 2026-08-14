@@ -257,15 +257,87 @@ function escapeHtml(text) {
 // VOTING PLACEHOLDER
 // ==========================================
 
+
 async function voteForDesign(id) {
 
-  alert(
-    "🗳️ Voting is coming next!\n\n" +
-    "We are currently building the secure voting system."
-  );
+  const voterId = getVoterId();
 
+  const { error } = await db
+    .from("votes")
+    .insert({
+      design_id: id,
+      voter_id: voterId
+    });
+
+  if (error) {
+
+    if (error.code === "23505") {
+      alert("🗳️ You have already voted for this design.");
+    } else {
+      console.error(error);
+      alert("❌ Vote failed.\n\n" + error.message);
+    }
+
+    return;
+  }
+
+  // Increase the visible vote count
+  const { data: design, error: fetchError } = await db
+    .from("submissions")
+    .select("votes")
+    .eq("id", id)
+    .single();
+
+  if (fetchError) {
+    console.error(fetchError);
+    return;
+  }
+
+  const newVoteCount = (design.votes || 0) + 1;
+
+  const { error: updateError } = await db
+    .from("submissions")
+    .update({
+      votes: newVoteCount
+    })
+    .eq("id", id);
+
+  if (updateError) {
+    console.error(updateError);
+    alert("Vote was recorded, but the count could not be updated.");
+    return;
+  }
+
+  alert("❤️ Vote recorded!");
+
+  loadDesigns();
 }
 
+
+// ==========================================
+// TEMPORARY TEST VOTER ID
+// ==========================================
+
+function getVoterId() {
+
+  let voterId = localStorage.getItem("wordsworthVoterId");
+
+  if (!voterId) {
+
+    voterId =
+      "voter-" +
+      Date.now() +
+      "-" +
+      Math.random().toString(36).substring(2, 12);
+
+    localStorage.setItem(
+      "wordsworthVoterId",
+      voterId
+    );
+  }
+
+  return voterId;
+}
 
 // ==========================================
 // START
